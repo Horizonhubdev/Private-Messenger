@@ -21,9 +21,12 @@ void main() {
   });
 
   group('MessengerId', () {
-    test('accepts the generated ID format and normalizes lowercase input', () {
+    test('accepts new 80-bit IDs and normalizes lowercase input', () {
+      expect(MessengerId.isValid('PM-0123456789ABCDEF0123'), isTrue);
+      expect(MessengerId.normalize(' pm-0123456789abcdef0123 '), 'PM-0123456789ABCDEF0123');
+    });
+    test('accepts legacy IDs for compatibility', () {
       expect(MessengerId.isValid('PM-0123ABCDEF'), isTrue);
-      expect(MessengerId.normalize(' pm-0123abcdef '), 'PM-0123ABCDEF');
     });
     test('rejects malformed IDs', () {
       expect(MessengerId.isValid('PM-123'), isFalse);
