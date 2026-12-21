@@ -45,7 +45,7 @@ if plist.exists():
 gradle = Path('android/app/build.gradle.kts')
 if gradle.exists():
     text = gradle.read_text()
-    text = text.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 35')
+    text = text.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
     text = text.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
     gradle.write_text(text)
 PY
