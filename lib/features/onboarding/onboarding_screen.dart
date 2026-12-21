@@ -78,7 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Text('Use a unique Messenger ID and password. No phone number or personal email is required.', style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 24),
               if (_loginMode) ...[
-                TextField(controller: _idController, textCapitalization: TextCapitalization.characters, autocorrect: false, decoration: const InputDecoration(labelText: 'Messenger ID', hintText: 'PM-0123456789', border: OutlineInputBorder())),
+                TextField(controller: _idController, textCapitalization: TextCapitalization.characters, autocorrect: false, decoration: const InputDecoration(labelText: 'Messenger ID', hintText: 'PM-0123456789ABCDEF0123', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
               ],
               TextField(
