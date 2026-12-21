@@ -16,17 +16,17 @@ function newMessengerId(): string {
   return "PM-" + Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
+async function digestIp(ip: string, secret: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret + ":" + ip));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return response(405, { error: "Method not allowed" });
 
   let body: { password?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return response(400, { error: "Invalid request body" });
-  }
-
+  try { body = await request.json(); } catch { return response(400, { error: "Invalid request body" }); }
   const password = body.password;
   if (typeof password !== "string" || password.length < 12 || password.length > 128) {
     return response(400, { error: "Choose a password between 12 and 128 characters." });
@@ -36,11 +36,24 @@ Deno.serve(async (request: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return response(500, { error: "Account service is not configured." });
 
-  const admin = createClient(url, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  const sourceIp = request.headers.get("cf-connecting-ip")
+    ?? request.headers.get("x-real-ip")
+    ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  if (!sourceIp) return response(503, { error: "Account creation is temporarily unavailable. Please try again later." });
 
-  // A collision is exceptionally unlikely, but unique IDs are still verified by Auth.
+  const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const ipHash = await digestIp(sourceIp, serviceKey);
+  const windowStart = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { count, error: countError } = await admin.from("registration_attempts")
+    .select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("attempted_at", windowStart);
+  if (countError) return response(503, { error: "Account creation is temporarily unavailable. Please try again later." });
+  if ((count ?? 0) >= 5) return response(429, { error: "Too many registration attempts. Please wait and try again." });
+  const { error: insertError } = await admin.from("registration_attempts").insert({ ip_hash: ipHash });
+  if (insertError) return response(503, { error: "Account creation is temporarily unavailable. Please try again later." });
+
+  // Opportunistic cleanup keeps the rate-limit table bounded without a scheduled job.
+  await admin.from("registration_attempts").delete().lt("attempted_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+
   for (let attempt = 0; attempt < 5; attempt++) {
     const messengerId = newMessengerId();
     const emailAlias = messengerId.toLowerCase() + "@accounts.private-messenger.invalid";
@@ -52,10 +65,8 @@ Deno.serve(async (request: Request) => {
     });
     if (!error) return response(201, { messenger_id: messengerId });
     if (!/already|exists|duplicate/i.test(error.message)) {
-      // Do not return internal Auth details to the client.
       return response(500, { error: "Could not create an account. Please try again later." });
     }
   }
-
   return response(503, { error: "Could not allocate an ID. Please try again." });
 });
