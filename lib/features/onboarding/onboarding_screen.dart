@@ -90,7 +90,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 20),
-              SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _submit, child: Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text(_busy ? 'Please wait…' : _loginMode ? 'Sign in with Messenger ID' : 'Create my Messenger ID'))),
+              SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _submit, child: Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text(_busy ? 'Please wait…' : _loginMode ? 'Sign in with Messenger ID' : 'Create my Messenger ID')))),
               const SizedBox(height: 12),
               Center(child: TextButton(onPressed: _busy ? null : () => setState(() { _loginMode = !_loginMode; _error = null; }), child: Text(_loginMode ? 'New here? Create an ID' : 'Already have an ID? Sign in'))),
               if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))],
