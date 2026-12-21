@@ -37,7 +37,14 @@ class _CallScreenState extends State<CallScreen> {
       await _localRenderer.initialize();
       await _remoteRenderer.initialize();
       if (widget.incoming) await CallRepository.acceptCall(widget.callId);
-      final peer = await createPeerConnection({'sdpSemantics': 'unified-plan', 'iceServers': [{'urls': 'stun:stun.l.google.com:19302'}]});
+      List<Map<String, dynamic>> iceServers;
+      try {
+        iceServers = await CallRepository.getIceServers();
+      } catch (_) {
+        iceServers = [{'urls': 'stun:stun.l.google.com:19302'}];
+        if (mounted) setState(() => _error = 'TURN is not configured. Direct calls may fail on restrictive networks.');
+      }
+      final peer = await createPeerConnection({'sdpSemantics': 'unified-plan', 'iceServers': iceServers});
       _peer = peer;
       final local = await navigator.mediaDevices.getUserMedia({'audio': true, 'video': widget.video ? {'facingMode': 'user'} : false});
       _localStream = local;
@@ -47,9 +54,7 @@ class _CallScreenState extends State<CallScreen> {
         if (event.streams.isNotEmpty) { _remoteRenderer.srcObject = event.streams.first; if (mounted) setState(() {}); }
       };
       peer.onIceCandidate = (candidate) {
-        if (candidate.candidate != null) {
-          unawaited(CallRepository.sendSignal(callId: widget.callId, kind: 'ice', payload: {'candidate': candidate.toMap()}));
-        }
+        if (candidate.candidate != null) unawaited(CallRepository.sendSignal(callId: widget.callId, kind: 'ice', payload: {'candidate': candidate.toMap()}));
       };
       _signalSubscription = CallRepository.watchSignals(widget.callId).listen((rows) {
         for (final row in rows) {
@@ -90,34 +95,22 @@ class _CallScreenState extends State<CallScreen> {
         final candidate = RTCIceCandidate(data['candidate'] as String?, data['sdpMid'] as String?, data['sdpMLineIndex'] as int?);
         final remoteDescription = await peer.getRemoteDescription();
         if (remoteDescription == null) { _pendingCandidates.add(candidate); } else { await peer.addCandidate(candidate); }
-      } else if (kind == 'end' && mounted) {
-        Navigator.of(context).maybePop();
-      }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Could not negotiate the call. Try again on a stable network.');
-    }
+      } else if (kind == 'end' && mounted) { Navigator.of(context).maybePop(); }
+    } catch (_) { if (mounted) setState(() => _error = 'Could not negotiate the call. Try again on a stable network.'); }
   }
 
   Future<void> _flushCandidates(RTCPeerConnection peer) async {
     for (final candidate in _pendingCandidates) { await peer.addCandidate(candidate); }
     _pendingCandidates.clear();
   }
-
   Future<void> _endCall() async {
     if (_ending) return;
     setState(() => _ending = true);
     try { await CallRepository.sendSignal(callId: widget.callId, kind: 'end'); await CallRepository.endCall(widget.callId); } catch (_) {}
     if (mounted) Navigator.of(context).maybePop();
   }
-
-  void _toggleMute() {
-    for (final track in _localStream?.getAudioTracks() ?? <MediaStreamTrack>[]) { track.enabled = _muted; }
-    setState(() => _muted = !_muted);
-  }
-  void _toggleCamera() {
-    for (final track in _localStream?.getVideoTracks() ?? <MediaStreamTrack>[]) { track.enabled = _cameraOff; }
-    setState(() => _cameraOff = !_cameraOff);
-  }
+  void _toggleMute() { for (final track in _localStream?.getAudioTracks() ?? <MediaStreamTrack>[]) { track.enabled = _muted; } setState(() => _muted = !_muted); }
+  void _toggleCamera() { for (final track in _localStream?.getVideoTracks() ?? <MediaStreamTrack>[]) { track.enabled = _cameraOff; } setState(() => _cameraOff = !_cameraOff); }
 
   @override
   void dispose() {
@@ -134,12 +127,9 @@ class _CallScreenState extends State<CallScreen> {
     appBar: AppBar(backgroundColor: const Color(0xFF111827), foregroundColor: Colors.white, title: Text(widget.peerName)),
     body: SafeArea(child: Column(children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
-        if (widget.video && _remoteRenderer.srcObject != null)
-          RTCVideoView(_remoteRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
-        else
-          const Center(child: Icon(Icons.account_circle_rounded, size: 120, color: Colors.white70)),
-        if (widget.video && _localRenderer.srcObject != null)
-          Positioned(right: 16, top: 16, width: 110, height: 160, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: RTCVideoView(_localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover))),
+        if (widget.video && _remoteRenderer.srcObject != null) RTCVideoView(_remoteRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
+        else const Center(child: Icon(Icons.account_circle_rounded, size: 120, color: Colors.white70)),
+        if (widget.video && _localRenderer.srcObject != null) Positioned(right: 16, top: 16, width: 110, height: 160, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: RTCVideoView(_localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover))),
         if (!_ready && _error == null) const Center(child: CircularProgressIndicator()),
         if (_error != null) Positioned(left: 20, right: 20, bottom: 20, child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))),
       ])),

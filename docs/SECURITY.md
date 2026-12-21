@@ -1,7 +1,7 @@
 # Security requirements and current limitations
 
 ## Current status
-The visible account credentials are a generated Messenger ID plus password; no phone number or personal email is requested. The registration Edge Function creates an internal Auth account using a reserved .invalid email alias. This design still relies on Supabase Auth internally and must be validated against a real project before use. Cross-device recovery, account deletion, and device revocation are not implemented.
+The visible account credentials are a generated Messenger ID plus password; no phone number or personal email is requested. The registration Edge Function creates an internal Auth account using a reserved .invalid email alias. This design relies on Supabase Auth internally and must be validated against a real project before use. Cross-device recovery, account deletion, and device revocation are not implemented.
 
 The current chat implementation stores message bodies as ordinary database text. It is **not end-to-end encrypted** and must not be used for highly sensitive conversations.
 
@@ -16,11 +16,11 @@ The current chat implementation stores message bodies as ordinary database text.
 
 ## Implementation rules
 - Only the Supabase publishable/anon key belongs in a mobile client; never include service-role keys.
-- The register Edge Function uses the service-role key only server-side. Never expose it in Flutter, GitHub build variables, or this repository.
+- Edge Functions use privileged secrets only server-side. Never expose the service-role key or TURN shared secret in Flutter, GitHub build variables, or this repository.
 - Do not disable RLS to bypass a failing policy.
 - Do not log message bodies, access tokens, password material, or private keys.
 - Treat WebRTC signaling as untrusted input and authorize every call participant.
-- The current call prototype uses public STUN only. Reliable production calls need a TURN relay with short-lived credentials; relay traffic may cost money.
+- TURN credentials are short-lived, but the relay URL and shared secret must be configured securely. TURN relay traffic may cost money.
 - Apply database migrations in order and test policies with separate user identities before launch.
 
 ## Platform limits

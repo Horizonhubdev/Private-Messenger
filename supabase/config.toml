@@ -24,3 +24,6 @@ enable_anonymous_sign_ins = false
 
 [functions.register]
 verify_jwt = false
+
+[functions.turn-credentials]
+verify_jwt = true
