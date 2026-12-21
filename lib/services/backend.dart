@@ -6,6 +6,7 @@ class Backend {
   static bool _initialized = false;
   static bool get isInitialized => _initialized;
   static SupabaseClient get client => Supabase.instance.client;
+  static bool get hasSession => _initialized && client.auth.currentSession != null;
 
   static Future<void> initialize(AppConfig config) async {
     if (_initialized) return;
@@ -25,5 +26,5 @@ class Backend {
     return created['messenger_id'] as String;
   }
 
-  static String? get currentUserId => client.auth.currentUser?.id;
+  static String? get currentUserId => _initialized ? client.auth.currentUser?.id : null;
 }
