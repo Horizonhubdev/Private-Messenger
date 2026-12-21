@@ -17,7 +17,7 @@ This is an early prototype, not a complete Zangi replacement. End-to-end encrypt
 3. Create a Supabase project and supply its project URL and publishable/anon key to Flutter using Dart defines.
 4. Apply all migrations in supabase/migrations in lexical order.
 5. Deploy the Edge Functions: supabase functions deploy register and supabase functions deploy turn-credentials.
-6. Configure TURN on a server/provider that supports coturn REST credentials. Set TURN_URLS to a comma-separated list of TURN URLs and TURN_SHARED_SECRET to the server's shared secret using Supabase function secrets. Never put TURN_SHARED_SECRET in Flutter or GitHub.
+6. Configure TURN on a server/provider that supports coturn REST credentials. Set TURN_URLS and TURN_SHARED_SECRET as Supabase function secrets. Never put TURN_SHARED_SECRET in Flutter or GitHub.
 7. Verify in a disposable Supabase project that the reserved internal alias accounts work with your Auth configuration. The alias domain is not a contact email.
 8. Run flutter pub get, flutter analyze --fatal-infos, and flutter test. GitHub Actions is configured to generate platform scaffolding and build an Android debug APK.
 
@@ -31,4 +31,4 @@ Never place the Supabase service-role key in Flutter, the repository, or a clien
 - Background calls, push notifications, privacy/retention flows, monitoring, and independent security review remain outstanding.
 - TURN traffic, storage, and production infrastructure may incur costs.
 
-See docs/ROADMAP.md, docs/ARCHITECTURE.md, and docs/SECURITY.md.
+See docs/ROADMAP.md, docs/ARCHITECTURE.md, docs/SECURITY.md, and docs/DECISIONS_REQUIRED.md for current limitations and the human decisions needed before production.
