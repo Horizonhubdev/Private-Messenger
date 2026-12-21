@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:private_messenger/config/app_config.dart';
+import 'package:private_messenger/domain/messenger_id.dart';
 
 class Backend {
   Backend._();
@@ -15,8 +16,7 @@ class Backend {
     _initialized = true;
   }
 
-  static String _internalAlias(String messengerId) =>
-      '${messengerId.trim().toLowerCase()}@accounts.private-messenger.invalid';
+  static String _internalAlias(String messengerId) => '${messengerId.toLowerCase()}@accounts.private-messenger.invalid';
 
   /// Creates an account whose visible credentials are Messenger ID + password.
   /// The internal Auth email alias is never shown and is not a contact address.
@@ -28,22 +28,20 @@ class Backend {
       throw StateError(message is String ? message : 'Account creation failed.');
     }
     final messengerId = (response.data as Map)['messenger_id'];
-    if (messengerId is! String || !RegExp(r'^PM-[A-F0-9]{10}$').hasMatch(messengerId)) {
+    if (messengerId is! String || !MessengerId.isValid(messengerId)) {
       throw StateError('The account service returned an invalid Messenger ID.');
     }
+    final normalized = MessengerId.normalize(messengerId);
     try {
-      await client.auth.signInWithPassword(email: _internalAlias(messengerId), password: password);
+      await client.auth.signInWithPassword(email: _internalAlias(normalized), password: password);
     } catch (_) {
-      throw StateError('Account created. Save this Messenger ID: $messengerId. Sign-in failed; try signing in with this ID and password.');
+      throw StateError('Account created. Save this Messenger ID: $normalized. Sign-in failed; try signing in with this ID and password.');
     }
-    return messengerId;
+    return normalized;
   }
 
   static Future<void> signInWithMessengerId({required String messengerId, required String password}) async {
-    final normalized = messengerId.trim().toUpperCase();
-    if (!RegExp(r'^PM-[A-F0-9]{10}$').hasMatch(normalized)) {
-      throw const FormatException('Enter a valid Messenger ID, such as PM-0123456789.');
-    }
+    final normalized = MessengerId.normalize(messengerId);
     await client.auth.signInWithPassword(email: _internalAlias(normalized), password: password);
   }
 
