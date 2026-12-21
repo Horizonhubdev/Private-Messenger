@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  analyze-and-test:
+  analyze-test-android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +19,13 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Generate missing native platform scaffolding
+        run: flutter create --platforms=android,ios --org=com.private_messenger .
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
         run: flutter analyze --fatal-infos
       - name: Test
         run: flutter test
+      - name: Build Android debug APK
+        run: flutter build apk --debug
