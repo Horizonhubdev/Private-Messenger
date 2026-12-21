@@ -73,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final controller = TextEditingController();
     final messengerId = await showDialog<String>(context: context, builder: (context) => AlertDialog(
       title: const Text('Start a private chat'),
-      content: TextField(controller: controller, autofocus: true, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Messenger ID', hintText: 'PM-0123456789'), onSubmitted: (value) => Navigator.of(context).pop(value.trim())),
+      content: TextField(controller: controller, autofocus: true, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Messenger ID', hintText: 'PM-0123456789ABCDEF0123'), onSubmitted: (value) => Navigator.of(context).pop(value.trim())),
       actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.of(context).pop(controller.text.trim()), child: const Text('Continue'))],
     ));
     controller.dispose();
