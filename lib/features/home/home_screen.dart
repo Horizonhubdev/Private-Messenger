@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:private_messenger/features/calls/call_screen.dart';
+import 'package:private_messenger/features/chat/chat_screen.dart';
+import 'package:private_messenger/features/profile/profile_screen.dart';
 import 'package:private_messenger/services/backend.dart';
 import 'package:private_messenger/services/call_repository.dart';
 import 'package:private_messenger/services/messenger_repository.dart';
-import 'package:private_messenger/features/chat/chat_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -51,30 +52,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final answer = await showDialog<bool>(context: context, barrierDismissible: false, builder: (context) => AlertDialog(
       title: Text(video ? 'Incoming video call' : 'Incoming voice call'),
       content: const Text('Someone is calling you in Private Messenger.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Decline')),
-        FilledButton.icon(onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.call), label: const Text('Answer')),
-      ],
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Decline')), FilledButton.icon(onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.call), label: const Text('Answer'))],
     ));
     if (!mounted) return;
     if (answer == true) {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CallScreen(callId: call['id'] as String, conversationId: call['conversation_id'] as String, peerName: 'Incoming call', video: video, incoming: true)));
     } else {
-      try {
-        await CallRepository.sendSignal(callId: call['id'] as String, kind: 'end');
-        await CallRepository.endCall(call['id'] as String);
-      } catch (_) {}
+      try { await CallRepository.sendSignal(callId: call['id'] as String, kind: 'end'); await CallRepository.endCall(call['id'] as String); } catch (_) {}
     }
   }
 
   Future<void> _refresh() async {
     if (mounted) setState(() => _loading = true);
-    try {
-      final rows = await MessengerRepository.getConversations();
-      if (mounted) setState(() => _conversations = rows);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not load chats. Apply all Supabase migrations first.')));
-    } finally { if (mounted) setState(() => _loading = false); }
+    try { final rows = await MessengerRepository.getConversations(); if (mounted) setState(() => _conversations = rows); }
+    catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not load chats. Apply all Supabase migrations first.'))); }
+    finally { if (mounted) setState(() => _loading = false); }
   }
 
   Future<void> _startChat() async {
@@ -94,16 +86,15 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(conversationId: conversationId, title: profile['display_name'] as String? ?? 'New user', messengerId: profile['messenger_id'] as String? ?? messengerId.toUpperCase())));
       await _refresh();
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not start chat. Check the ID and make sure both accounts exist.')));
-    } finally { if (mounted) setState(() => _opening = false); }
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not start chat. Check the ID and make sure both accounts exist.'))); }
+    finally { if (mounted) setState(() => _opening = false); }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Private Messenger', style: TextStyle(fontWeight: FontWeight.w800)), actions: [
       IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh chats'),
-      IconButton(onPressed: () => showAboutDialog(context: context, applicationName: 'Private Messenger', applicationVersion: '0.1.0', children: const [Text('A work-in-progress private messenger. Messages are not end-to-end encrypted yet.')]), icon: const Icon(Icons.info_outline_rounded), tooltip: 'About'),
+      IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen())), icon: const Icon(Icons.person_outline_rounded), tooltip: 'Profile'),
     ]),
     floatingActionButton: FloatingActionButton.extended(onPressed: _opening ? null : _startChat, icon: const Icon(Icons.add_comment_outlined), label: Text(_opening ? 'Opening…' : 'New chat')),
     body: _loading ? const Center(child: CircularProgressIndicator()) : _conversations.isEmpty
