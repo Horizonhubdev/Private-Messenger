@@ -19,8 +19,8 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Generate missing native platform scaffolding
-        run: flutter create --platforms=android,ios --org=com.private_messenger .
+      - name: Generate platform scaffolding and call permissions
+        run: bash tool/bootstrap_platforms.sh
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
