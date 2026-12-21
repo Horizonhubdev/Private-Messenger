@@ -18,7 +18,7 @@ class PrivateMessengerApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF7F8FA),
       ),
-      home: Backend.isInitialized ? const HomeScreen() : OnboardingScreen(config: config),
+      home: Backend.hasSession ? const HomeScreen() : OnboardingScreen(config: config),
     );
   }
 }
