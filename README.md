@@ -1,48 +1,41 @@
 # Private Messenger
 
-A privacy-first, Zangi-inspired messenger for Android and iOS. The project is being built in public with a main-branch-only workflow.
+A privacy-first, Zangi-inspired cross-platform messenger for Android and iOS. The project is built on the main branch.
 
 ## Product goals
-
-- Account creation and sign-in using a generated unique Messenger ID; no phone number required.
-- Private one-to-one text messaging with live updates.
+- Account creation and sign-in using a generated unique Messenger ID plus password; no phone number or personal email is required.
+- Private one-to-one text messaging with realtime updates.
 - A foundation for voice/video calling using WebRTC.
-- Android-only optional floating chat shortcut where Android permissions and platform policy allow it.
-- iOS-native notifications and call experiences instead of an always-on cross-app overlay (iOS does not permit general-purpose overlays over other apps).
+- Optional Android floating chat shortcut only where permissions and platform policy allow it.
+- iOS notifications and supported system-call integration rather than an always-on cross-app overlay.
 - Secure-by-default database access, documented configuration, and automated checks.
 
-## Current implementation status
+## Current implementation
+- Flutter client foundation and ID/password onboarding UI.
+- Supabase Edge Function for creating an account with a server-generated Messenger ID.
+- Supabase PostgreSQL schema, RLS policies, direct-conversation RPCs, and message Realtime setup.
+- Inbox, direct chat creation, and realtime text-message UI.
+- GitHub Actions workflow for Flutter static analysis and tests.
 
-This repository is being initialized. The first milestone is a runnable Flutter client foundation, Supabase schema and row-level security, and CI checks. Voice/video calling and end-to-end encryption must not be represented as complete until their implementation and security testing are finished.
+This is still an early prototype. Voice/video calling, end-to-end encryption, cross-device recovery, attachments, push notifications, and release signing are not complete. Do not use it for sensitive conversations until E2EE and independent security review are complete.
 
-## Stack
+## Setup
 
-- Flutter / Dart mobile client
-- Supabase Auth, PostgreSQL, Row Level Security and Realtime
-- WebRTC for planned peer-to-peer calling; TURN relay configuration is required for reliable calls across restrictive networks
-- GitHub Actions for static checks
+1. Install Flutter stable and the Android toolchain. Building/signing iOS requires macOS and Xcode.
+2. Create a Supabase project and configure its project URL and publishable/anon key for the mobile app.
+3. Apply all migrations in supabase/migrations in lexical order using the Supabase SQL editor or Supabase CLI.
+4. Deploy the registration Edge Function with the command: supabase functions deploy register.
+5. Ensure the Supabase Auth settings permit the function-created, confirmed internal alias accounts. The alias domain is reserved and is not a contact email. Test this in a disposable Supabase project before real use.
+6. Run flutter pub get, then flutter run with SUPABASE_URL and SUPABASE_ANON_KEY supplied using Dart defines.
+7. Enable Realtime for the messages table if your project configuration does not automatically include it, then run flutter analyze --fatal-infos and flutter test.
 
-## Local setup
+Never place the Supabase service-role key in Flutter, the repository, or a client-side build variable. The Edge Function uses it only on the server.
 
-1. Install Flutter stable and the Android toolchain. For iOS builds, a Mac with Xcode is required.
-2. Create a Supabase project.
-3. Apply SQL files in `supabase/migrations` in lexical order using the Supabase SQL editor or Supabase CLI.
-4. Supply the Supabase project URL and **publishable/anon** key through Dart defines. Never put a service-role key in the app.
-5. Run `flutter pub get`, then `flutter analyze` and `flutter test`.
+## Security status
+- User-facing login is Messenger ID + password; no phone number/email is required.
+- The current account system does not yet support secure cross-device recovery, account deletion, or device revocation.
+- Message bodies are stored as plaintext in the database; they are not end-to-end encrypted.
+- Public launch requires registration/login rate limits, anti-enumeration protections, moderation/reporting, privacy/retention flows, monitoring, and independent security review.
+- STUN/TURN traffic, storage, and production infrastructure may incur costs.
 
-Example:
-
-```sh
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
-```
-
-## Security notes
-
-- Never commit API secrets, service-role keys, private signing keys, TURN credentials, or real user data.
-- Client access is restricted by PostgreSQL RLS; do not disable RLS to make the app appear to work.
-- The initial messaging foundation is not yet end-to-end encrypted. Do not use it for highly sensitive conversations until E2EE is implemented and independently reviewed.
-- Public production launch requires abuse controls, rate limits, account recovery design, privacy policy, retention/deletion handling, monitoring, and incident response.
-
-## License
-
-No license has been selected yet. Until one is added, all rights are reserved by default.
+See docs/ROADMAP.md, docs/ARCHITECTURE.md, and docs/SECURITY.md.
