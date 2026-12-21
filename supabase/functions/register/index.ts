@@ -12,7 +12,8 @@ function response(status: number, body: Record<string, unknown>) {
 }
 
 function newMessengerId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(5));
+  // 80 random bits substantially reduce collisions as the user base grows.
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
   return "PM-" + Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
