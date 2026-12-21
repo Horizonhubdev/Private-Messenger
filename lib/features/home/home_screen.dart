@@ -1,18 +1,113 @@
 import 'package:flutter/material.dart';
+import 'package:private_messenger/features/chat/chat_screen.dart';
 import 'package:private_messenger/services/backend.dart';
+import 'package:private_messenger/services/messenger_repository.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Map<String, dynamic>> _conversations = [];
+  bool _loading = true;
+  bool _opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _loading = true);
+    try {
+      final rows = await MessengerRepository.getConversations();
+      if (mounted) setState(() => _conversations = rows);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not load chats. Apply all Supabase migrations first.')));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _startChat() async {
+    final controller = TextEditingController();
+    final messengerId = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start a private chat'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'Messenger ID', hintText: 'PM-0123456789'),
+          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(controller.text.trim()), child: const Text('Continue')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || messengerId == null || messengerId.isEmpty) return;
+    setState(() => _opening = true);
+    try {
+      final profile = await MessengerRepository.findProfile(messengerId);
+      if (profile == null) throw StateError('No user found');
+      final conversationId = await MessengerRepository.createDirectConversation(messengerId);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(
+        conversationId: conversationId,
+        title: profile['display_name'] as String? ?? 'New user',
+        messengerId: profile['messenger_id'] as String? ?? messengerId.toUpperCase(),
+      )));
+      await _refresh();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not start chat. Check the ID and make sure both accounts exist.')));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Private Messenger', style: TextStyle(fontWeight: FontWeight.w800)), actions: [
-          IconButton(tooltip: 'About', onPressed: () => showAboutDialog(context: context, applicationName: 'Private Messenger', applicationVersion: '0.1.0', children: const [Text('A work-in-progress private messenger foundation.')]), icon: const Icon(Icons.settings_outlined)),
-        ]),
-        body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Icon(Icons.lock_outline_rounded, size: 56), const SizedBox(height: 16),
-          Text('Welcome', style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 8),
-          const Text('Your account foundation is active. Chats, contacts, end-to-end encryption, and calls are the next milestones.', textAlign: TextAlign.center),
-          if (Backend.currentUserId != null) ...[const SizedBox(height: 20), Text('Device identity: ${Backend.currentUserId!.substring(0, 8)}…', style: Theme.of(context).textTheme.labelSmall)],
-        ]))),
+        appBar: AppBar(
+          title: const Text('Private Messenger', style: TextStyle(fontWeight: FontWeight.w800)),
+          actions: [
+            IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh chats'),
+            IconButton(onPressed: () => showAboutDialog(context: context, applicationName: 'Private Messenger', applicationVersion: '0.1.0', children: const [Text('A work-in-progress private messenger. Messages are not end-to-end encrypted yet.')]), icon: const Icon(Icons.info_outline_rounded), tooltip: 'About'),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(onPressed: _opening ? null : _startChat, icon: const Icon(Icons.edit_square), label: Text(_opening ? 'Opening…' : 'New chat')),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _conversations.isEmpty
+                ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.forum_outlined, size: 56), const SizedBox(height: 16),
+                    Text('No conversations yet', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 8), const Text('Tap “New chat” and enter someone’s Messenger ID.'),
+                  ])))
+                : RefreshIndicator(onRefresh: _refresh, child: ListView.separated(
+                    itemCount: _conversations.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+                    itemBuilder: (context, index) {
+                      final row = _conversations[index];
+                      final name = row['peer_display_name'] as String? ?? 'New user';
+                      final id = row['peer_messenger_id'] as String? ?? '';
+                      return ListTile(
+                        leading: CircleAvatar(child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?')),
+                        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text((row['last_message'] as String?)?.isNotEmpty == true ? row['last_message'] as String : id, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(
+                          conversationId: row['conversation_id'] as String,
+                          title: name,
+                          messengerId: id,
+                        ))),
+                      );
+                    },
+                  )),
       );
 }
